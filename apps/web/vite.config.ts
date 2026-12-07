@@ -1,0 +1,2 @@
+import {defineConfig} from 'vite'; import vue from '@vitejs/plugin-vue'; import {VitePWA} from 'vite-plugin-pwa';
+export default defineConfig({plugins:[vue(),VitePWA({registerType:'autoUpdate',manifest:{name:'星宿民宿房态管理',short_name:'星宿房态',theme_color:'#176b5b',background_color:'#f5f7f4',display:'standalone',icons:[]},workbox:{navigateFallback:'/index.html'}})],server:{proxy:{'/api':'http://localhost:3000','/uploads':'http://localhost:3000'}}});

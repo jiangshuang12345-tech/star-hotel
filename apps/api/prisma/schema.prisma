@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  RECEPTION
+  OWNER
+}
+
+enum RoomStatus {
+  CLEAN
+  AVAILABLE_TODAY
+  OCCUPIED
+  SERVICE_REQUEST
+  DEPARTING
+  DIRTY
+  CLEANING
+  CLEANED
+  ISSUE
+  DISABLED
+}
+
+enum OrderStatus {
+  BOOKED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  ISSUE
+  CANCELLED
+}
+
+enum TaskSource {
+  CHECKOUT
+  GUEST_REQUEST
+  MANUAL
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  username     String     @unique
+  passwordHash String
+  name         String
+  role         Role
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  logs         AuditLog[]
+}
+
+model RoomType {
+  id       Int    @id @default(autoincrement())
+  name     String @unique
+  capacity Int    @default(2)
+  rooms    Room[]
+}
+
+model Room {
+  id       Int            @id @default(autoincrement())
+  number   String         @unique
+  floor    String?
+  capacity Int            @default(2)
+  note     String?
+  active   Boolean        @default(true)
+  status   RoomStatus     @default(CLEAN)
+  typeId   Int
+  type     RoomType       @relation(fields: [typeId], references: [id])
+  orders   Order[]
+  tasks    CleaningTask[]
+  messages Message[]
+}
+
+model Order {
+  id               Int            @id @default(autoincrement())
+  source           String         @default("美团")
+  externalNo       String         @unique
+  guestName        String
+  guestPhone       String
+  guestCount       Int            @default(1)
+  checkInAt        DateTime
+  checkOutAt       DateTime
+  actualCheckInAt  DateTime?
+  actualCheckOutAt DateTime?
+  status           OrderStatus    @default(BOOKED)
+  note             String?
+  roomId           Int
+  room             Room           @relation(fields: [roomId], references: [id])
+  tasks            CleaningTask[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([roomId, checkInAt, checkOutAt])
+}
+
+model CleaningTask {
+  id            Int          @id @default(autoincrement())
+  code          String       @unique
+  source        TaskSource
+  type          String
+  status        TaskStatus   @default(PENDING)
+  urgent        Boolean      @default(false)
+  expectedAt    DateTime?
+  nextCheckInAt DateTime?
+  guestInRoom   Boolean      @default(false)
+  allowEntry    Boolean      @default(false)
+  note          String?
+  resultNote    String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  roomId        Int
+  room          Room         @relation(fields: [roomId], references: [id])
+  orderId       Int?
+  order         Order?       @relation(fields: [orderId], references: [id])
+  attachments   Attachment[]
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+  type      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  roomId    Int?
+  room      Room?    @relation(fields: [roomId], references: [id])
+  refType   String?
+  refId     Int?
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String
+  entity    String
+  entityId  Int?
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+}
+
+model Attachment {
+  id        Int          @id @default(autoincrement())
+  name      String
+  path      String
+  mime      String
+  size      Int
+  createdAt DateTime     @default(now())
+  taskId    Int
+  task      CleaningTask @relation(fields: [taskId], references: [id])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
